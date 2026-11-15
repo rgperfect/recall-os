@@ -198,6 +198,7 @@
       background: var(--color-primary);
       border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
     }
+    .tab-todo { display: none; } /* desktop reaches To-do from the sidebar legend */
     .tab-icon { width: 16px; text-align: center; font-size: 13px; opacity: .75; flex-shrink: 0; }
     .tab.active .tab-icon { opacity: 1; }
     .tab-label { flex: 1; }
@@ -623,7 +624,7 @@
     .type-chip.todo    .chip-dot { background: var(--type-todo-dot); }
 
     /* ── To-do calendar view ─────────────────────── */
-    #todo-view .wrap { max-width: 1100px; padding-bottom: var(--space-6); }
+    #todo-view .wrap { max-width: 1100px; padding: var(--space-4) var(--gutter) var(--space-6); }
     #cal-bar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
     #cal-title { font-size: var(--text-h3, 18px); font-weight: 600; margin-right: auto; }
     .cal-btn {
@@ -649,6 +650,7 @@
     .cal-cell.today .cal-daynum { background: var(--color-primary); color: var(--color-text-on-primary); }
     .cal-task { display: block; width: 100%; text-align: left; font-family: var(--font-ui); font-size: 12px; line-height: 1.3; margin-top: 3px; padding: 3px 6px; border: none; border-radius: var(--radius-xs); background: var(--type-todo-bg); color: var(--type-todo-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
     .cal-task.past { background: var(--color-canvas); color: var(--color-text-muted); }
+    .cal-dayname { display: none; }
     .cal-more { font-size: 12px; color: var(--color-text-muted); margin-top: 3px; }
     .cal-daylist { background: var(--color-surface); border: 1px solid var(--color-hairline); border-radius: var(--radius-md); padding: var(--space-4); }
     .cal-daylist .cal-task { white-space: normal; font-size: var(--text-body); padding: var(--space-3); margin-top: var(--space-2); }
@@ -1083,6 +1085,71 @@
       .view-sep, #view-sub { display: none; }
       #search-input { width: 190px; }
       #stat-cards { grid-template-columns: 1fr; }
+      .tab-todo { display: flex; }
+    }
+
+    /* ── Phones ───────────────────────────────────── */
+    @media (max-width: 700px) {
+      :root { --gutter: 14px; }
+      #app-shell { height: 100dvh; }
+
+      /* slim top bar: logo + reindex; navigation moves to a bottom bar under the thumb */
+      #sidebar { padding: var(--space-2) var(--gutter); justify-content: space-between; }
+      #sidebar-footer { margin-left: auto; }
+      #reindex-btn { height: 30px; font-size: 12px; padding: 0 10px; }
+      #tab-bar-row {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+        background: var(--color-surface);
+        border-top: 1px solid var(--color-hairline);
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      #tabs { gap: 0; }
+      .tab {
+        flex: 1; flex-direction: column; justify-content: center; gap: 2px;
+        min-height: 54px; padding: 6px 2px; border-radius: 0; font-size: 11px; text-align: center;
+      }
+      .tab.active { background: transparent; border-color: transparent; box-shadow: none; color: var(--color-primary); }
+      .tab-label { flex: none; }
+      .tab-count { display: none; }
+      .tab-icon { font-size: 16px; width: auto; }
+      #main-col { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+
+      /* header: title, then a full-width search */
+      .view-header-inner { height: auto; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) 0; }
+      #search-wrapper { width: 100%; }
+      #search-input { width: 100%; font-size: 16px; } /* 16px stops iOS zooming into the field */
+
+      /* capture bar */
+      #capture-zone { padding: var(--space-3) var(--gutter); }
+      #capture-textarea, #source-author-input, #todo-due-input, #ask-input { font-size: 16px; }
+      #capture-controls { flex-wrap: wrap; gap: var(--space-3); }
+      #type-selector { flex-wrap: wrap; }
+      .type-btn { white-space: nowrap; padding: 7px 12px; }
+      .kbd-hint { display: none; }
+      #capture-actions { width: 100%; }
+      #capture-btn { width: 100%; height: 44px; }
+      #todo-due-row { flex-wrap: wrap; }
+      .legend-row, .cal-btn { min-height: 36px; }
+
+      .ask-msg { max-width: 92%; }
+      #ask-input-row { padding-bottom: var(--space-3); }
+
+      /* calendar: month shows dots (tap a day to open it), week becomes a list */
+      #cal-title { flex-basis: 100%; }
+      #cal-modes { margin-left: auto; }
+      .cal-cell { min-height: 54px; padding: 4px; text-align: center; }
+      .cal-grid:not(.week) .cal-task {
+        display: inline-block; width: 7px; height: 7px; padding: 0; margin: 2px 1px 0;
+        border-radius: 50%; font-size: 0; background: var(--type-todo-dot);
+      }
+      .cal-grid:not(.week) .cal-task.past { background: var(--color-text-faint); }
+      .cal-grid:not(.week) .cal-more { display: none; }
+      .cal-grid.week { grid-template-columns: 1fr; }
+      .cal-grid.week .cal-dow { display: none; }
+      .cal-grid.week .cal-cell { min-height: 0; text-align: left; border-right: none; }
+      .cal-grid.week .cal-dayname { display: inline; font-weight: 600; margin-right: 6px; }
+      .cal-grid.week .cal-task { white-space: normal; }
+      .note-card { padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6); }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1115,6 +1182,10 @@
         <button class="tab" data-tab="ask">
           <span class="tab-icon">✦</span>
           <span class="tab-label">Ask</span>
+        </button>
+        <button class="tab tab-todo" data-tab="todo">
+          <span class="tab-icon">✅</span>
+          <span class="tab-label">To-do</span>
         </button>
         <button class="tab" data-tab="review">
           <span class="tab-icon">◷</span>
@@ -1542,6 +1613,7 @@
         const items = todosOn(day)
         const shown = isWeek ? items : items.slice(0, 3)
         cells += `<div class="cal-cell${sameDay(day, today) ? ' today' : ''}${!isWeek && day.getMonth() !== calDate.getMonth() ? ' other' : ''}" data-date="${day.getFullYear()}-${day.getMonth()}-${day.getDate()}">
+          <span class="cal-dayname">${day.toLocaleDateString([], { weekday: 'long' })}</span>
           <span class="cal-daynum">${day.getDate()}</span>
           ${shown.map(calTaskHtml).join('')}
           ${items.length > shown.length ? `<div class="cal-more">+${items.length - shown.length} more</div>` : ''}
@@ -1941,6 +2013,7 @@
           document.getElementById(name + '-view').classList.add('active')
           applyViewChrome(name)
           if (name === 'review') renderReview(allNotes)
+          if (name === 'todo') renderCalendar()
         })
       })
 
