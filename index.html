@@ -230,6 +230,9 @@
       color: var(--color-text-muted);
       padding: 3px 0;
     }
+    .legend-row[data-type="todo"] { cursor: pointer; border-radius: var(--radius-sm); }
+    .legend-row[data-type="todo"]:hover { color: var(--color-text); }
+    .legend-row[data-type="todo"].active { color: var(--type-todo-fg); font-weight: 600; }
     .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
     .legend-row[data-type="thought"] .legend-dot { background: var(--type-thought-dot); }
     .legend-row[data-type="link"]    .legend-dot { background: var(--type-link-dot); }
@@ -503,6 +506,7 @@
     .tab-panel.active { display: flex; }
 
     #stream-view.active,
+    #todo-view.active,
     #review-view.active { overflow-y: auto; }
     #ask-view.active { overflow: hidden; }
 
@@ -618,6 +622,37 @@
     .type-chip.image   .chip-dot { background: var(--type-image-dot); }
     .type-chip.todo    .chip-dot { background: var(--type-todo-dot); }
 
+    /* ── To-do calendar view ─────────────────────── */
+    #todo-view .wrap { max-width: 1100px; padding-bottom: var(--space-6); }
+    #cal-bar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
+    #cal-title { font-size: var(--text-h3, 18px); font-weight: 600; margin-right: auto; }
+    .cal-btn {
+      font-family: var(--font-ui); font-size: var(--text-small); color: var(--color-text-muted);
+      background: var(--color-surface); border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-sm); padding: 5px 12px; cursor: pointer;
+    }
+    .cal-btn:hover { background: var(--color-canvas); color: var(--color-text); }
+    .cal-seg { display: inline-flex; }
+    .cal-seg .cal-btn { border-radius: 0; margin-left: -1px; }
+    .cal-seg .cal-btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); margin-left: 0; }
+    .cal-seg .cal-btn:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+    .cal-seg .cal-btn.active { background: var(--type-todo-bg); color: var(--type-todo-fg); border-color: var(--type-todo-dot); position: relative; z-index: 1; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--color-hairline); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface); }
+    .cal-dow { padding: 8px; font-size: var(--text-caption); color: var(--color-text-faint); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--color-hairline); background: var(--color-canvas); }
+    .cal-cell { min-height: 110px; padding: 6px; border-right: 1px solid var(--color-hairline); border-bottom: 1px solid var(--color-hairline); cursor: pointer; overflow: hidden; }
+    .cal-cell:nth-child(7n) { border-right: none; }
+    .cal-grid.week .cal-cell { min-height: 280px; }
+    .cal-cell.other { background: var(--color-canvas); }
+    .cal-cell.other .cal-daynum { color: var(--color-text-faint); }
+    .cal-cell:hover { background: var(--color-primary-muted); }
+    .cal-daynum { font-size: var(--text-caption); font-weight: 600; margin-bottom: 4px; display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 50%; }
+    .cal-cell.today .cal-daynum { background: var(--color-primary); color: var(--color-text-on-primary); }
+    .cal-task { display: block; width: 100%; text-align: left; font-family: var(--font-ui); font-size: 12px; line-height: 1.3; margin-top: 3px; padding: 3px 6px; border: none; border-radius: var(--radius-xs); background: var(--type-todo-bg); color: var(--type-todo-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+    .cal-task.past { background: var(--color-canvas); color: var(--color-text-muted); }
+    .cal-more { font-size: 12px; color: var(--color-text-muted); margin-top: 3px; }
+    .cal-daylist { background: var(--color-surface); border: 1px solid var(--color-hairline); border-radius: var(--radius-md); padding: var(--space-4); }
+    .cal-daylist .cal-task { white-space: normal; font-size: var(--text-body); padding: var(--space-3); margin-top: var(--space-2); }
+    .cal-empty { color: var(--color-text-faint); font-size: var(--text-small); padding: var(--space-4) 0; }
     #todo-due-row {
       display: flex; align-items: center; gap: var(--space-2);
       margin-top: var(--space-2); padding-top: var(--space-2);
@@ -1230,6 +1265,23 @@
       </div>
 
       <!-- Review -->
+      <div id="todo-view" class="tab-panel">
+        <div class="wrap">
+          <div id="cal-bar">
+            <h2 id="cal-title"></h2>
+            <button class="cal-btn" id="cal-prev" aria-label="Previous">‹</button>
+            <button class="cal-btn" id="cal-today">Today</button>
+            <button class="cal-btn" id="cal-next" aria-label="Next">›</button>
+            <div class="cal-seg" id="cal-modes">
+              <button class="cal-btn" data-mode="day">Day</button>
+              <button class="cal-btn" data-mode="week">Week</button>
+              <button class="cal-btn active" data-mode="month">Month</button>
+            </div>
+          </div>
+          <div id="cal-body"></div>
+        </div>
+      </div>
+
       <div id="review-view" class="tab-panel">
         <div class="wrap">
           <div id="stat-cards"></div>
@@ -1435,8 +1487,72 @@
       }
     }
 
-    // ── Sidebar counts ─────────────────────────────
+    // ── To-do calendar ─────────────────────────────
+    let calMode = 'month'
+    let calDate = new Date()   // any date inside the period being shown
+
+    const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+    const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+    const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+    const weekStart = d => addDays(startOfDay(d), -((d.getDay() + 6) % 7)) // weeks start on Monday
+    const fmtTime = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+
+    function todosOn(day) {
+      return allNotes
+        .filter(n => n.type === 'todo' && n.due_at && sameDay(new Date(n.due_at), day))
+        .sort((a, b) => new Date(a.due_at) - new Date(b.due_at))
+    }
+
+    function calTaskHtml(n) {
+      const due = new Date(n.due_at)
+      const label = `${fmtTime(due)} ${n.content || n.title || ''}`
+      return `<button class="cal-task${due < new Date() ? ' past' : ''}" data-id="${n.id}" title="${escapeHtml(n.content || '')}">${escapeHtml(label)}</button>`
+    }
+
+    function renderCalendar() {
+      const body = document.getElementById('cal-body')
+      const title = document.getElementById('cal-title')
+      const today = new Date()
+      document.querySelectorAll('#cal-modes .cal-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === calMode))
+
+      if (calMode === 'day') {
+        title.textContent = calDate.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+        const items = todosOn(calDate)
+        body.innerHTML = `<div class="cal-daylist">${items.length ? items.map(calTaskHtml).join('') : '<div class="cal-empty">No tasks due this day.</div>'}</div>`
+        return
+      }
+
+      const isWeek = calMode === 'week'
+      let first, count
+      if (isWeek) {
+        first = weekStart(calDate); count = 7
+        const last = addDays(first, 6)
+        title.textContent = `${first.toLocaleDateString([], { day: 'numeric', month: 'short' })} – ${last.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}`
+      } else {
+        first = weekStart(new Date(calDate.getFullYear(), calDate.getMonth(), 1))
+        const lastOfMonth = new Date(calDate.getFullYear(), calDate.getMonth() + 1, 0)
+        count = Math.ceil(((addDays(weekStart(lastOfMonth), 7)) - first) / 86400000)
+        title.textContent = calDate.toLocaleDateString([], { month: 'long', year: 'numeric' })
+      }
+
+      const dows = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="cal-dow">${d}</div>`).join('')
+      let cells = ''
+      for (let i = 0; i < count; i++) {
+        const day = addDays(first, i)
+        const items = todosOn(day)
+        const shown = isWeek ? items : items.slice(0, 3)
+        cells += `<div class="cal-cell${sameDay(day, today) ? ' today' : ''}${!isWeek && day.getMonth() !== calDate.getMonth() ? ' other' : ''}" data-date="${day.getFullYear()}-${day.getMonth()}-${day.getDate()}">
+          <span class="cal-daynum">${day.getDate()}</span>
+          ${shown.map(calTaskHtml).join('')}
+          ${items.length > shown.length ? `<div class="cal-more">+${items.length - shown.length} more</div>` : ''}
+        </div>`
+      }
+      body.innerHTML = `<div class="cal-grid${isWeek ? ' week' : ''}">${dows}${cells}</div>`
+    }
+
+    // Sidebar counts ─────────────────────────────
     function renderSidebar() {
+      if (activeTab === 'todo') renderCalendar()
       document.getElementById('count-stream').textContent = allNotes.length
       const counts = { thought:0, link:0, quote:0, image:0, todo:0 }
       allNotes.forEach(n => { if (counts[n.type] !== undefined) counts[n.type]++ })
@@ -1455,6 +1571,7 @@
     const VIEW_META = {
       stream: { title: 'Stream', sub: "everything you've captured, newest first", capture: true,  search: true  },
       ask:    { title: 'Ask',    sub: 'answers drawn from your own notes, with citations', capture: false, search: false },
+      todo:   { title: 'To-do',  sub: 'tasks by due date', capture: true, search: false },
       review: { title: 'Review', sub: 'what your second brain is made of', capture: false, search: false },
     }
 
@@ -1782,11 +1899,42 @@
         }, 2500)
       })
 
+      // ── To-do calendar: open from the sidebar, switch Day / Week / Month ──
+      const todoLegend = document.querySelector('.legend-row[data-type="todo"]')
+      todoLegend.addEventListener('click', () => {
+        activeTab = 'todo'
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
+        todoLegend.classList.add('active')
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'))
+        document.getElementById('todo-view').classList.add('active')
+        applyViewChrome('todo')
+        renderCalendar()
+      })
+
+      document.querySelectorAll('#cal-modes .cal-btn').forEach(b =>
+        b.addEventListener('click', () => { calMode = b.dataset.mode; renderCalendar() }))
+      document.getElementById('cal-today').addEventListener('click', () => { calDate = new Date(); renderCalendar() })
+      function stepCal(dir) {
+        if (calMode === 'month') calDate = new Date(calDate.getFullYear(), calDate.getMonth() + dir, 1)
+        else calDate = addDays(calDate, dir * (calMode === 'week' ? 7 : 1))
+        renderCalendar()
+      }
+      document.getElementById('cal-prev').addEventListener('click', () => stepCal(-1))
+      document.getElementById('cal-next').addEventListener('click', () => stepCal(1))
+      document.getElementById('cal-body').addEventListener('click', e => {
+        if (e.target.closest('.cal-task')) return // tasks keep their hover text; day cells open the day
+        const cell = e.target.closest('.cal-cell')
+        if (!cell) return
+        const [y, m, d] = cell.dataset.date.split('-').map(Number)
+        calDate = new Date(y, m, d); calMode = 'day'; renderCalendar()
+      })
+
       // ── Tab switching ──────────────────────────
       document.querySelectorAll('.tab').forEach(tab => {
         tab.addEventListener('click', () => {
           const name = tab.dataset.tab
           activeTab = name
+          todoLegend.classList.remove('active')
           document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
           tab.classList.add('active')
           document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'))
