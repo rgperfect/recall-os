@@ -48,6 +48,7 @@
       --type-link-bg:    #E6F2EF; --type-link-fg:    #3E8A7E; --type-link-dot:    #3E8A7E;
       --type-quote-bg:   #F6ECE6; --type-quote-fg:   #A8674A; --type-quote-dot:   #A8674A;
       --type-image-bg:   #F1EAF6; --type-image-fg:   #8A5FA8; --type-image-dot:   #8A5FA8;
+      --type-todo-bg:    #FBF1DC; --type-todo-fg:    #9A6B12; --type-todo-dot:    #C48A1A;
 
       --font-ui:   'Inter', sans-serif;
       --font-mono: 'Inter', sans-serif;
@@ -234,6 +235,7 @@
     .legend-row[data-type="link"]    .legend-dot { background: var(--type-link-dot); }
     .legend-row[data-type="quote"]   .legend-dot { background: var(--type-quote-dot); }
     .legend-row[data-type="image"]   .legend-dot { background: var(--type-image-dot); }
+    .legend-row[data-type="todo"]    .legend-dot { background: var(--type-todo-dot); }
     .legend-name { flex: 1; }
     .legend-count { font-variant-numeric: tabular-nums; color: var(--color-text-faint); font-weight: 600; }
 
@@ -375,6 +377,7 @@
     .type-btn.active[data-type="link"]    { background: var(--type-link-bg);    color: var(--type-link-fg);    border-color: var(--type-link-dot); }
     .type-btn.active[data-type="quote"]   { background: var(--type-quote-bg);   color: var(--type-quote-fg);   border-color: var(--type-quote-dot); }
     .type-btn.active[data-type="image"]   { background: var(--type-image-bg);   color: var(--type-image-fg);   border-color: var(--type-image-dot); }
+    .type-btn.active[data-type="todo"]    { background: var(--type-todo-bg);    color: var(--type-todo-fg);    border-color: var(--type-todo-dot); }
     .type-btn:disabled { opacity: .38; cursor: not-allowed; }
 
     #capture-actions { display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0; }
@@ -567,6 +570,7 @@
     .note-card[data-type="link"]    { --spine: var(--type-link-dot); }
     .note-card[data-type="quote"]   { --spine: var(--type-quote-dot); }
     .note-card[data-type="image"]   { --spine: var(--type-image-dot); }
+    .note-card[data-type="todo"]    { --spine: var(--type-todo-dot); }
 
     .note-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
 
@@ -607,10 +611,27 @@
     .type-chip.link    { background: var(--type-link-bg);    color: var(--type-link-fg); }
     .type-chip.quote   { background: var(--type-quote-bg);   color: var(--type-quote-fg); }
     .type-chip.image   { background: var(--type-image-bg);   color: var(--type-image-fg); }
+    .type-chip.todo    { background: var(--type-todo-bg);    color: var(--type-todo-fg); }
     .type-chip.thought .chip-dot { background: var(--type-thought-dot); }
     .type-chip.link    .chip-dot { background: var(--type-link-dot); }
     .type-chip.quote   .chip-dot { background: var(--type-quote-dot); }
     .type-chip.image   .chip-dot { background: var(--type-image-dot); }
+    .type-chip.todo    .chip-dot { background: var(--type-todo-dot); }
+
+    #todo-due-row {
+      display: flex; align-items: center; gap: var(--space-2);
+      margin-top: var(--space-2); padding-top: var(--space-2);
+      border-top: 1px solid var(--color-hairline);
+      color: var(--color-text-muted); font-size: var(--text-small);
+    }
+    #todo-due-input {
+      font-family: var(--font-ui); font-size: var(--text-small); color: var(--color-text);
+      background: var(--color-surface); border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-sm); padding: 4px 8px; outline: none;
+    }
+    #todo-due-input:focus { border-color: var(--color-primary); box-shadow: var(--ring); }
+    .todo-due { font-size: var(--text-small); color: var(--type-todo-fg); font-weight: 500; margin-top: var(--space-2); }
+    .todo-due.overdue { color: var(--color-status-red); }
 
     .note-date {
       font-size: var(--text-label);
@@ -1081,6 +1102,9 @@
       <div class="legend-row" data-type="image">
         <span class="legend-dot"></span><span class="legend-name">Image</span><span class="legend-count" id="legend-image">0</span>
       </div>
+      <div class="legend-row" data-type="todo">
+        <span class="legend-dot"></span><span class="legend-name">To-do</span><span class="legend-count" id="legend-todo">0</span>
+      </div>
     </div>
 
     <div id="sidebar-footer">
@@ -1108,12 +1132,18 @@
             <input id="source-author-input" type="text" placeholder="who said this?">
           </div>
 
+          <div id="todo-due-row" style="display:none">
+            <label for="todo-due-input">Due</label>
+            <input id="todo-due-input" type="datetime-local">
+          </div>
+
           <div id="capture-controls">
             <div id="type-selector">
               <button class="type-btn active" data-type="thought">💡 Thought</button>
               <button class="type-btn" data-type="link">🔗 Link</button>
               <button class="type-btn" data-type="quote">❝ Quote</button>
               <button class="type-btn" data-type="image">🖼 Image</button>
+              <button class="type-btn" data-type="todo">✅ To-do</button>
             </div>
             <div id="capture-actions">
               <span class="kbd-hint"><kbd>⌘</kbd><kbd>↵</kbd></span>
@@ -1285,8 +1315,8 @@
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
     }
 
-    const TYPE_LABEL = { thought:'💡 Thought', link:'🔗 Link', quote:'❝ Quote', image:'🖼 Image' }
-    const TYPE_NAME  = { thought:'Thought',    link:'Link',    quote:'Quote',   image:'Image' }
+    const TYPE_LABEL = { thought:'💡 Thought', link:'🔗 Link', quote:'❝ Quote', image:'🖼 Image', todo:'✅ To-do' }
+    const TYPE_NAME  = { thought:'Thought',    link:'Link',    quote:'Quote',   image:'Image', todo:'To-do' }
 
     // ── Note card renderer ─────────────────────────
     function renderNoteCard(note) {
@@ -1324,6 +1354,12 @@
             ? `<div class="link-summary">${escapeHtml(rawSummary)}</div>`
             : ''}
         </div>`
+
+      } else if (type === 'todo') {
+        const due = note.due_at ? new Date(note.due_at) : null
+        const overdue = due && due < new Date()
+        body = `<div class="note-body">${escapeHtml(note.content || '')}</div>
+          ${due ? `<div class="todo-due${overdue ? ' overdue' : ''}">Due ${escapeHtml(due.toLocaleString([], { weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit' }))}</div>` : ''}`
 
       } else if (type === 'image') {
         body = `<div>
@@ -1402,7 +1438,7 @@
     // ── Sidebar counts ─────────────────────────────
     function renderSidebar() {
       document.getElementById('count-stream').textContent = allNotes.length
-      const counts = { thought:0, link:0, quote:0, image:0 }
+      const counts = { thought:0, link:0, quote:0, image:0, todo:0 }
       allNotes.forEach(n => { if (counts[n.type] !== undefined) counts[n.type]++ })
       Object.entries(counts).forEach(([type, n]) => {
         document.getElementById('legend-' + type).textContent = n
@@ -1448,7 +1484,7 @@
         </div>`).join('')
 
       // Bar chart — colours read from the live theme, so it restyles with DESIGN.md
-      const counts = { thought:0, link:0, quote:0, image:0 }
+      const counts = { thought:0, link:0, quote:0, image:0, todo:0 }
       notes.forEach(n => { if (counts[n.type] !== undefined) counts[n.type]++ })
 
       if (reviewChart) { reviewChart.destroy(); reviewChart = null }
@@ -1458,12 +1494,13 @@
       reviewChart = new Chart(ctx, {
         type: 'bar',
         data: {
-          labels: ['💡 Thought', '🔗 Link', '❝ Quote', '🖼 Image'],
+          labels: ['💡 Thought', '🔗 Link', '❝ Quote', '🖼 Image', '✅ To-do'],
           datasets: [{
-            data: [counts.thought, counts.link, counts.quote, counts.image],
+            data: [counts.thought, counts.link, counts.quote, counts.image, counts.todo],
             backgroundColor: [
               cssVar('--type-thought-dot'), cssVar('--type-link-dot'),
-              cssVar('--type-quote-dot'),   cssVar('--type-image-dot')
+              cssVar('--type-quote-dot'),   cssVar('--type-image-dot'),
+              cssVar('--type-todo-dot')
             ],
             borderWidth: 0,
             borderRadius: 6,
@@ -1587,6 +1624,8 @@
         typeBtns.forEach(b => b.classList.toggle('active', b.dataset.type === type))
         document.getElementById('quote-author-row').style.display =
           type === 'quote' ? 'flex' : 'none'
+        document.getElementById('todo-due-row').style.display =
+          type === 'todo' ? 'flex' : 'none'
       }
 
       typeBtns.forEach(btn =>
@@ -1646,7 +1685,17 @@
         if (activeType === 'image' ? !pendingImage : !content) return
 
         const payload = { type: activeType }
-        if (activeType === 'image') {
+        if (activeType === 'todo') {
+          const dueVal = document.getElementById('todo-due-input').value
+          const errBox = document.getElementById('capture-error')
+          if (!dueVal) {
+            errBox.textContent = 'Pick a due date and time for the to-do.'
+            errBox.style.display = 'block'
+            return
+          }
+          payload.content = content
+          payload.due_at = new Date(dueVal).toISOString() // local time → absolute instant
+        } else if (activeType === 'image') {
           // filled in after the upload
         } else if (activeType === 'link') {
           payload.source_url = content
@@ -1690,6 +1739,7 @@
 
         if (!failed && saved) {
           allNotes.unshift(saved)
+          document.getElementById('todo-due-input').value = ''
           textarea.value = ''
           document.getElementById('source-author-input').value = ''
           clearImage()

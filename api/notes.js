@@ -20,7 +20,7 @@ const sbHeaders = {
 }
 
 // Every column except `embedding` — 1536 numbers per note the page never shows.
-const COLUMNS = 'id,type,title,content,summary,source_url,source_author,image_url,tags,created_at'
+const COLUMNS = 'id,type,title,content,summary,source_url,source_author,image_url,tags,created_at,due_at'
 
 // The page sends your passcode in an x-app-passcode header. Wrong or missing → 401.
 // If APP_PASSCODE isn't set (or is too short), refuse everyone instead of running open.

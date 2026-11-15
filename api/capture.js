@@ -5,6 +5,7 @@
 //   { type:'quote',   content, source_author }
 //   { type:'link',    source_url }
 //   { type:'image',   image_url }
+//   { type:'todo',    content, due_at }   // due_at = ISO timestamp
 //   { reindex: true }   → backfill title/embedding for notes that have no embedding
 //
 // Steps: 1) get the text  2) enrich (title, summary, tags)  3) embed  4) save to Supabase.
@@ -30,7 +31,7 @@ const sbHeaders = {
 }
 
 // Every column except `embedding`.
-const COLUMNS = 'id,type,title,content,summary,source_url,source_author,image_url,tags,created_at'
+const COLUMNS = 'id,type,title,content,summary,source_url,source_author,image_url,tags,created_at,due_at'
 
 // The page sends your passcode in an x-app-passcode header. Wrong or missing → 401.
 // If APP_PASSCODE isn't set (or is too short), refuse everyone instead of running open.
@@ -347,6 +348,16 @@ export default async function handler(req, res) {
       row.image_url = body.image_url.trim()
       text = await describeImage(row.image_url)
       row.content = text
+    } else if (type === 'todo') {
+      if (typeof body.content !== 'string' || !body.content.trim()) {
+        return res.status(400).json({ error: 'content is required' })
+      }
+      if (typeof body.due_at !== 'string' || Number.isNaN(Date.parse(body.due_at))) {
+        return res.status(400).json({ error: 'due_at must be a valid date and time' })
+      }
+      text = body.content
+      row.content = text
+      row.due_at = new Date(body.due_at).toISOString()
     } else {
       return res.status(400).json({ error: `Unknown type: ${type}` })
     }
