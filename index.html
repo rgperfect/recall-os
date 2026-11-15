@@ -281,6 +281,7 @@
     #main-col {
       flex: 1;
       min-width: 0;
+      min-height: 0; /* lets the column shrink to the screen so the panels inside can scroll */
       display: flex;
       flex-direction: column;
       background: var(--color-canvas);
@@ -501,9 +502,9 @@
     /* ═══════════════════════════════════════════════════════════
        TAB CONTENT
        ═══════════════════════════════════════════════════════════ */
-    #tab-content { flex: 1; overflow: hidden; }
+    #tab-content { flex: 1; min-height: 0; overflow: hidden; }
 
-    .tab-panel { display: none; height: 100%; flex-direction: column; }
+    .tab-panel { display: none; height: 100%; min-height: 0; flex-direction: column; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
     .tab-panel.active { display: flex; }
 
     #stream-view.active,
@@ -1126,8 +1127,9 @@
       #type-selector { flex-wrap: wrap; }
       .type-btn { white-space: nowrap; padding: 7px 12px; }
       .kbd-hint { display: none; }
-      #capture-actions { width: 100%; }
-      #capture-btn { width: 100%; height: 44px; }
+      #capture-actions { margin-left: auto; }
+      #capture-btn { height: 40px; padding: 0 var(--space-5, 20px); }
+      #capture-textarea { min-height: 0; }
       #todo-due-row { flex-wrap: wrap; }
       .legend-row, .cal-btn { min-height: 36px; }
 
