@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🧠 Recall OS</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🧠</text></svg>">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ═══════════════════════════════════════════════════════════
+       DESIGN TOKENS — these six drive the whole app.
+       Change them (or let DESIGN.md change them) and everything
+       downstream re-themes, because every other value below is
+       derived from them with color-mix().
+       ═══════════════════════════════════════════════════════════ */
+    :root {
+      --color-primary:          #2F4A7A;
+      --color-primary-hover:    #263D66;
+      --color-primary-muted:    #E8EDF6;
+      --color-accent:           #C98A4B;
+      --color-accent-muted:     #F7EEE3;
+      --color-canvas:           #F7F6F3;
+      --color-surface:          #FFFFFF;
+      --color-surface-elevated: #EEEDEB;
+      --color-hairline:         #E6E6E6;
+      --color-hairline-strong:  #D8D6D3;
+      --color-text:             #1F2430;
+      --color-text-muted:       #7A7F8C;
+      --color-text-faint:       #A39E98;
+      --color-text-on-primary:  #FFFFFF;
+      --color-status-green:     #1AAE39;
+      --color-status-green-muted: #E6F6EA;
+      --color-status-amber:     #DD5B00;
+      --color-status-red:       #C64545;
+
+      /* Capture-type palette — each note type owns one accent (spine + chip + chart bar) */
+      --type-thought-bg: #ECEFF9; --type-thought-fg: #5B6FB5; --type-thought-dot: #5B6FB5;
+      --type-link-bg:    #E6F2EF; --type-link-fg:    #3E8A7E; --type-link-dot:    #3E8A7E;
+      --type-quote-bg:   #F6ECE6; --type-quote-fg:   #A8674A; --type-quote-dot:   #A8674A;
+      --type-image-bg:   #F1EAF6; --type-image-fg:   #8A5FA8; --type-image-dot:   #8A5FA8;
+
+      --font-ui:   'Inter', sans-serif;
+      --font-mono: 'Inter', sans-serif;
+
+      /* ── Derived: type scale ──────────────────────────────── */
+      --text-h1:      40px;
+      --text-h2:      26px;
+      --text-h3:      22px;
+      --text-title:   20px;
+      --text-body:    16px;
+      --text-small:   15px;
+      --text-caption: 14px;
+      --text-label:   12px;
+
+      /* ── Derived: 4px spacing scale ───────────────────────── */
+      --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+      --space-6: 24px; --space-8: 32px; --space-12: 48px; --space-16: 64px;
+
+      /* ── Derived: radius ──────────────────────────────────── */
+      --radius-xs: 4px;  --radius-sm: 6px;  --radius-md: 8px;
+      --radius-lg: 12px; --radius-xl: 16px; --radius-pill: 9999px;
+
+      /* ── Derived: depth. Layered and barely-there, never a frame ── */
+      --shadow-xs: 0 1px 2px color-mix(in srgb, var(--color-text) 5%, transparent);
+      --shadow-sm: 0 1px 2px color-mix(in srgb, var(--color-text) 5%, transparent),
+                   0 2px 6px color-mix(in srgb, var(--color-text) 4%, transparent);
+      --shadow-md: 0 2px 4px color-mix(in srgb, var(--color-text) 4%, transparent),
+                   0 10px 26px color-mix(in srgb, var(--color-text) 8%, transparent);
+      --shadow-lg: 0 8px 16px color-mix(in srgb, var(--color-text) 6%, transparent),
+                   0 24px 56px color-mix(in srgb, var(--color-text) 11%, transparent);
+      --ring:      0 0 0 3px color-mix(in srgb, var(--color-primary) 16%, transparent);
+
+      /* ── Derived: washes ──────────────────────────────────── */
+      --wash-sidebar: color-mix(in srgb, var(--color-text) 3.5%, var(--color-canvas));
+      --wash-hover:   color-mix(in srgb, var(--color-text) 5%, transparent);
+
+      /* ── Layout ───────────────────────────────────────────── */
+      --sidebar-w: 248px;
+      --measure:   880px;
+      --gutter:    32px;
+      --ease:      cubic-bezier(.2, .8, .2, 1);
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: var(--font-ui);
+      background: var(--color-canvas);
+      color: var(--color-text);
+      font-size: var(--text-body);
+      line-height: 1.5;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    ::selection { background: var(--color-primary-muted); color: var(--color-text); }
+
+    :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-xs); }
+
+    /* Quiet scrollbars — chrome should never announce itself */
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--color-text) 14%, transparent);
+      border: 3px solid transparent;
+      background-clip: content-box;
+      border-radius: var(--radius-pill);
+    }
+    ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--color-text) 24%, transparent); background-clip: content-box; }
+
+    .wrap { width: 100%; max-width: var(--measure); margin: 0 auto; }
+
+    /* ═══════════════════════════════════════════════════════════
+       APP SHELL
+       ═══════════════════════════════════════════════════════════ */
+    #app-shell { display: flex; height: 100%; }
+
+    /* ── Sidebar ──────────────────────────────────────────────── */
+    #sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--wash-sidebar);
+      border-right: 1px solid var(--color-hairline);
+      display: flex;
+      flex-direction: column;
+      padding: var(--space-6) var(--space-3) var(--space-4);
+      gap: var(--space-6);
+    }
+
+    #app-bar { padding: 0 var(--space-3); flex-shrink: 0; }
+    .app-title {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--text-title);
+      font-weight: 700;
+      letter-spacing: -0.4px;
+      color: var(--color-text);
+    }
+    .app-mark {
+      display: grid;
+      place-items: center;
+      width: 28px; height: 28px;
+      font-size: 15px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-xs);
+    }
+
+    /* Nav rail (Stream · Ask · Review) */
+    #tab-bar-row { flex-shrink: 0; }
+    #tabs { display: flex; flex-direction: column; gap: 2px; }
+    .tab {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      color: var(--color-text-muted);
+      font-family: var(--font-ui);
+      font-size: var(--text-small);
+      font-weight: 500;
+      text-align: left;
+      padding: var(--space-2) var(--space-3);
+      cursor: pointer;
+      transition: background .14s var(--ease), color .14s var(--ease);
+    }
+    .tab:hover { background: var(--wash-hover); color: var(--color-text); }
+    .tab.active {
+      background: var(--color-surface);
+      border-color: var(--color-hairline);
+      box-shadow: var(--shadow-xs);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+    .tab.active::before {
+      content: '';
+      position: absolute;
+      left: -1px; top: 50%;
+      transform: translateY(-50%);
+      width: 3px; height: 18px;
+      background: var(--color-primary);
+      border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+    }
+    .tab-icon { width: 16px; text-align: center; font-size: 13px; opacity: .75; flex-shrink: 0; }
+    .tab.active .tab-icon { opacity: 1; }
+    .tab-label { flex: 1; }
+    .tab-count {
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-text-faint);
+      background: color-mix(in srgb, var(--color-text) 6%, transparent);
+      padding: 1px 7px;
+      border-radius: var(--radius-pill);
+    }
+    .tab.active .tab-count { background: var(--color-primary-muted); color: var(--color-primary); }
+
+    /* Capture-type legend — the Stream's colour key, always on screen */
+    #sidebar-legend { padding: 0 var(--space-3); }
+    .sidebar-label {
+      font-size: var(--text-label);
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--color-text-faint);
+      margin-bottom: var(--space-3);
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--text-caption);
+      color: var(--color-text-muted);
+      padding: 3px 0;
+    }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .legend-row[data-type="thought"] .legend-dot { background: var(--type-thought-dot); }
+    .legend-row[data-type="link"]    .legend-dot { background: var(--type-link-dot); }
+    .legend-row[data-type="quote"]   .legend-dot { background: var(--type-quote-dot); }
+    .legend-row[data-type="image"]   .legend-dot { background: var(--type-image-dot); }
+    .legend-name { flex: 1; }
+    .legend-count { font-variant-numeric: tabular-nums; color: var(--color-text-faint); font-weight: 600; }
+
+    #sidebar-footer { margin-top: auto; padding: 0 var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); }
+    #sync-status {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--text-label);
+      color: var(--color-text-faint);
+    }
+    .status-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--color-text-faint);
+      flex-shrink: 0;
+      transition: background .2s;
+    }
+    #sync-status.ok    .status-dot { background: var(--color-status-green); }
+    #sync-status.error .status-dot { background: var(--color-status-red); }
+    #sync-status.error { color: var(--color-status-red); }
+
+    #reindex-btn {
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline-strong);
+      color: var(--color-text-muted);
+      font-family: var(--font-ui);
+      font-size: var(--text-caption);
+      font-weight: 600;
+      padding: 0 var(--space-3);
+      height: 34px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: background .14s var(--ease), color .14s var(--ease), border-color .14s var(--ease);
+    }
+    #reindex-btn:hover:not(:disabled) { background: var(--color-canvas); color: var(--color-text); border-color: var(--color-text-faint); }
+    #reindex-btn:disabled { cursor: not-allowed; opacity: .5; }
+
+    /* ── Main column ──────────────────────────────────────────── */
+    #main-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--color-canvas);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       CAPTURE BAR — the front door. Gets the most visual weight.
+       ═══════════════════════════════════════════════════════════ */
+    #capture-zone { flex-shrink: 0; padding: var(--space-6) var(--gutter) var(--space-6); }
+
+    #capture-bar {
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline-strong);
+      border-radius: var(--radius-xl);
+      padding: var(--space-4) var(--space-4) var(--space-3);
+      box-shadow: var(--shadow-sm);
+      transition: border-color .16s var(--ease), box-shadow .16s var(--ease);
+    }
+    #capture-bar:focus-within {
+      border-color: var(--color-primary);
+      box-shadow: var(--shadow-md), var(--ring);
+    }
+    /* Drop-zone state — wired up in Session 2 (5C) */
+    #capture-bar.dragover {
+      border-color: var(--color-primary);
+      border-style: dashed;
+      background: var(--color-primary-muted);
+    }
+
+    #capture-textarea {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--color-text);
+      font-family: var(--font-ui);
+      font-size: var(--text-body);
+      line-height: 1.55;
+      resize: none;
+      min-height: 58px;
+    }
+    #capture-textarea::placeholder { color: var(--color-text-faint); }
+
+    /* Image thumbnail preview — populated in Session 2 (5C) */
+    #capture-preview { margin-top: var(--space-3); display: none; }
+    #capture-preview img {
+      max-height: 120px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-hairline);
+    }
+
+    #quote-author-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin-top: var(--space-2);
+      padding-top: var(--space-2);
+      border-top: 1px solid var(--color-hairline);
+    }
+    .author-dash { color: var(--type-quote-dot); font-size: var(--text-body); flex-shrink: 0; }
+    #source-author-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--color-text-muted);
+      font-family: var(--font-ui);
+      font-size: var(--text-small);
+      font-style: italic;
+    }
+    #source-author-input::placeholder { color: var(--color-text-faint); }
+
+    #capture-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-top: var(--space-3);
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--color-hairline);
+    }
+    #type-selector { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+    .type-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--color-text-muted);
+      font-family: var(--font-ui);
+      font-size: var(--text-label);
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background .12s var(--ease), color .12s var(--ease), border-color .12s var(--ease);
+    }
+    .type-btn:hover:not(:disabled):not(.active) { background: var(--wash-hover); color: var(--color-text); }
+    /* Active type wears its own colour — the same legend as the Stream */
+    .type-btn.active[data-type="thought"] { background: var(--type-thought-bg); color: var(--type-thought-fg); border-color: var(--type-thought-dot); }
+    .type-btn.active[data-type="link"]    { background: var(--type-link-bg);    color: var(--type-link-fg);    border-color: var(--type-link-dot); }
+    .type-btn.active[data-type="quote"]   { background: var(--type-quote-bg);   color: var(--type-quote-fg);   border-color: var(--type-quote-dot); }
+    .type-btn.active[data-type="image"]   { background: var(--type-image-bg);   color: var(--type-image-fg);   border-color: var(--type-image-dot); }
+    .type-btn:disabled { opacity: .38; cursor: not-allowed; }
+
+    #capture-actions { display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0; }
+    .kbd-hint {
+      font-size: var(--text-label);
+      color: var(--color-text-faint);
+      white-space: nowrap;
+    }
+    .kbd-hint kbd {
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--color-canvas);
+      border: 1px solid var(--color-hairline);
+      border-bottom-width: 2px;
+      border-radius: var(--radius-xs);
+      padding: 1px 5px;
+    }
+    #capture-error { margin-top: var(--space-3); font-size: 13px; color: var(--color-status-red); }
+    .note-card.pending { opacity: .6; }
+    .note-card.pending .note-body { font-style: italic; }
+
+    #capture-btn {
+      background: var(--color-primary);
+      border: none;
+      color: var(--color-text-on-primary);
+      font-family: var(--font-ui);
+      font-size: var(--text-small);
+      font-weight: 600;
+      padding: 0 var(--space-6);
+      height: 40px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      box-shadow: var(--shadow-xs);
+      transition: background .14s var(--ease), transform .1s var(--ease), box-shadow .14s var(--ease);
+    }
+    #capture-btn:hover:not(:disabled) { background: var(--color-primary-hover); box-shadow: var(--shadow-sm); }
+    #capture-btn:active:not(:disabled) { transform: translateY(1px); }
+    #capture-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    #image-notice {
+      margin-top: var(--space-2);
+      font-size: var(--text-caption);
+      color: var(--color-status-amber);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       VIEW HEADER — deliberately quiet. The chrome names the view
+       and gets out of the way; the note cards carry the type weight.
+       The hairline is also the scroll edge content passes under.
+       ═══════════════════════════════════════════════════════════ */
+    #view-header {
+      flex-shrink: 0;
+      padding: 0 var(--gutter);
+      background: var(--color-canvas);
+      border-bottom: 1px solid var(--color-hairline);
+    }
+    .view-header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-6);
+      height: 56px;
+    }
+    .view-heading { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+    #view-title {
+      font-size: var(--text-body);
+      font-weight: 600;
+      letter-spacing: -0.2px;
+      color: var(--color-text);
+      white-space: nowrap;
+    }
+    .view-sep { color: var(--color-text-faint); }
+    #view-sub {
+      font-size: var(--text-caption);
+      color: var(--color-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #search-wrapper { position: relative; flex-shrink: 0; }
+    .search-icon {
+      position: absolute;
+      left: 11px; top: 50%;
+      transform: translateY(-50%);
+      width: 15px; height: 15px;
+      color: var(--color-text-faint);
+      pointer-events: none;
+    }
+    #search-input {
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-sm);
+      color: var(--color-text);
+      font-family: var(--font-ui);
+      font-size: var(--text-body);
+      padding: 7px var(--space-3) 7px 34px;
+      width: 260px;
+      outline: none;
+      box-shadow: var(--shadow-xs);
+      transition: border-color .14s var(--ease), box-shadow .14s var(--ease);
+    }
+    #search-input { padding-right: 70px; }
+    #search-clear {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      background: transparent; border: none; cursor: pointer;
+      color: var(--color-text-muted); font-family: var(--font-ui); font-size: var(--text-caption);
+      padding: 3px 8px; border-radius: var(--radius-sm);
+    }
+    #search-clear:hover { background: var(--color-canvas); color: var(--color-text); }
+    .note-card.flash { box-shadow: 0 0 0 2px var(--color-primary); transition: box-shadow .3s var(--ease); }
+    .ask-msg.assistant .citation-chip { font-family: var(--font-ui); }
+    #search-input::placeholder { color: var(--color-text-faint); }
+    #search-input:focus { border-color: var(--color-primary); box-shadow: var(--ring); }
+
+    /* ═══════════════════════════════════════════════════════════
+       TAB CONTENT
+       ═══════════════════════════════════════════════════════════ */
+    #tab-content { flex: 1; overflow: hidden; }
+
+    .tab-panel { display: none; height: 100%; flex-direction: column; }
+    .tab-panel.active { display: flex; }
+
+    #stream-view.active,
+    #review-view.active { overflow-y: auto; }
+    #ask-view.active { overflow: hidden; }
+
+    /* ── Stream ───────────────────────────────────────────────── */
+    #stream-view { padding: var(--space-6) var(--gutter) var(--space-16); }
+
+    #active-filter-bar { margin-bottom: var(--space-4); }
+    #filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      background: var(--color-primary-muted);
+      border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+      border-radius: var(--radius-pill);
+      padding: 4px 6px 4px 12px;
+      font-size: var(--text-label);
+      font-weight: 600;
+      color: var(--color-primary);
+    }
+    #filter-clear {
+      display: grid;
+      place-items: center;
+      width: 18px; height: 18px;
+      background: transparent;
+      border: none;
+      color: var(--color-primary);
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      border-radius: 50%;
+      transition: background .12s;
+    }
+    #filter-clear:hover { background: color-mix(in srgb, var(--color-primary) 15%, transparent); }
+
+    #stream-container { display: flex; flex-direction: column; gap: var(--space-3); }
+
+    .empty-state {
+      color: var(--color-text-muted);
+      font-size: var(--text-small);
+      padding: var(--space-16) 0;
+      text-align: center;
+    }
+
+    /* ── Note card ────────────────────────────────────────────── */
+    .note-card {
+      position: relative;
+      overflow: hidden;
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-lg);
+      padding: var(--space-6) var(--space-6) var(--space-6) var(--space-8);
+      box-shadow: var(--shadow-xs);
+      transition: box-shadow .18s var(--ease), transform .18s var(--ease);
+      animation: cardIn .3s var(--ease) both;
+    }
+    /* The colour spine — you read the Stream by colour before you read a word */
+    .note-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--spine, var(--color-hairline-strong));
+    }
+    .note-card[data-type="thought"] { --spine: var(--type-thought-dot); }
+    .note-card[data-type="link"]    { --spine: var(--type-link-dot); }
+    .note-card[data-type="quote"]   { --spine: var(--type-quote-dot); }
+    .note-card[data-type="image"]   { --spine: var(--type-image-dot); }
+
+    .note-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+
+    /* Flash used when an Ask citation jumps to its source note (Session 2, 6B) */
+    .note-card.highlight { box-shadow: var(--shadow-md), var(--ring); }
+
+    @keyframes cardIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .note-card:nth-child(1) { animation-delay: 0ms; }
+    .note-card:nth-child(2) { animation-delay: 25ms; }
+    .note-card:nth-child(3) { animation-delay: 50ms; }
+    .note-card:nth-child(4) { animation-delay: 75ms; }
+    .note-card:nth-child(5) { animation-delay: 100ms; }
+    .note-card:nth-child(6) { animation-delay: 125ms; }
+    .note-card:nth-child(n+7) { animation-delay: 150ms; }
+
+    .note-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin-bottom: var(--space-3);
+    }
+
+    .type-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--text-label);
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      white-space: nowrap;
+    }
+    .chip-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .type-chip.thought { background: var(--type-thought-bg); color: var(--type-thought-fg); }
+    .type-chip.link    { background: var(--type-link-bg);    color: var(--type-link-fg); }
+    .type-chip.quote   { background: var(--type-quote-bg);   color: var(--type-quote-fg); }
+    .type-chip.image   { background: var(--type-image-bg);   color: var(--type-image-fg); }
+    .type-chip.thought .chip-dot { background: var(--type-thought-dot); }
+    .type-chip.link    .chip-dot { background: var(--type-link-dot); }
+    .type-chip.quote   .chip-dot { background: var(--type-quote-dot); }
+    .type-chip.image   .chip-dot { background: var(--type-image-dot); }
+
+    .note-date {
+      font-size: var(--text-label);
+      color: var(--color-text-faint);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .note-title {
+      font-size: var(--text-h3);
+      font-weight: 700;
+      line-height: 1.27;
+      letter-spacing: -0.25px;
+      color: var(--color-text);
+      margin-bottom: var(--space-2);
+      text-wrap: balance;
+    }
+    .note-body {
+      font-size: var(--text-body);
+      color: var(--color-text-muted);
+      line-height: 1.55;
+    }
+
+    /* Quote cards get the most editorial treatment in the Stream */
+    .note-quote-block { padding-left: var(--space-6); position: relative; }
+    .note-quote-block::before {
+      content: '\201C';
+      position: absolute;
+      left: -2px; top: -10px;
+      font-size: 44px;
+      line-height: 1;
+      font-weight: 700;
+      color: color-mix(in srgb, var(--type-quote-dot) 35%, transparent);
+    }
+    .note-quote-text {
+      font-size: var(--text-title);
+      color: var(--color-text);
+      line-height: 1.45;
+      letter-spacing: -0.15px;
+      font-style: italic;
+      text-wrap: pretty;
+    }
+    .note-quote-author {
+      font-size: var(--text-caption);
+      color: var(--color-text-muted);
+      margin-top: var(--space-3);
+      font-weight: 500;
+    }
+
+    .link-title-anchor {
+      display: inline-block;
+      font-size: var(--text-h3);
+      font-weight: 700;
+      line-height: 1.27;
+      letter-spacing: -0.25px;
+      color: var(--color-primary);
+      text-decoration: none;
+      text-underline-offset: 3px;
+    }
+    .link-title-anchor:hover { text-decoration: underline; }
+    .link-summary {
+      font-size: var(--text-body);
+      color: var(--color-text-muted);
+      margin-top: var(--space-2);
+      line-height: 1.55;
+    }
+    .note-image {
+      max-width: 100%;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-hairline);
+      margin-bottom: var(--space-3);
+      display: block;
+    }
+
+    .note-footer {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin-top: var(--space-4);
+    }
+    .tag-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .tag-pill {
+      font-size: var(--text-label);
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--color-canvas);
+      border: 1px solid var(--color-hairline);
+      color: var(--color-primary);
+      cursor: pointer;
+      font-family: var(--font-ui);
+      transition: background .12s var(--ease), border-color .12s var(--ease);
+    }
+    .tag-pill:hover { background: var(--color-primary-muted); border-color: color-mix(in srgb, var(--color-primary) 30%, transparent); }
+    .tag-pill.active-tag {
+      background: var(--color-primary-muted);
+      border-color: var(--color-primary);
+    }
+
+    /* Loading skeletons — shown until Supabase answers */
+    .skeleton-card { pointer-events: none; }
+    .sk {
+      background: linear-gradient(90deg,
+        var(--color-surface-elevated) 25%,
+        color-mix(in srgb, var(--color-text) 3%, var(--color-surface-elevated)) 37%,
+        var(--color-surface-elevated) 63%);
+      background-size: 400% 100%;
+      animation: shimmer 1.4s ease infinite;
+      border-radius: var(--radius-xs);
+    }
+    @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+    .sk-chip  { width: 92px;  height: 20px; border-radius: var(--radius-pill); margin-bottom: var(--space-3); }
+    .sk-title { width: 62%;   height: 22px; margin-bottom: var(--space-3); }
+    .sk-line  { width: 100%;  height: 14px; margin-bottom: var(--space-2); }
+    .sk-line.short { width: 45%; }
+
+    /* ═══════════════════════════════════════════════════════════
+       ASK
+       ═══════════════════════════════════════════════════════════ */
+    #ask-layout { display: flex; flex-direction: column; height: 100%; }
+
+    #ask-messages {
+      flex: 1;
+      overflow-y: auto;
+      width: 100%;
+      max-width: calc(var(--measure) + var(--gutter) * 2);
+      margin: 0 auto;
+      padding: var(--space-6) var(--gutter);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    /* Empty hero — centres itself while it is the only child */
+    #ask-suggestions {
+      margin: auto 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: var(--space-4);
+      padding: var(--space-8) 0;
+    }
+    .ask-hero-mark {
+      display: grid;
+      place-items: center;
+      width: 56px; height: 56px;
+      font-size: 26px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+    .ask-hero-title {
+      font-size: var(--text-h2);
+      font-weight: 700;
+      line-height: 1.23;
+      letter-spacing: -0.6px;
+      color: var(--color-text);
+      text-wrap: balance;
+    }
+    .ask-hero-sub {
+      font-size: var(--text-body);
+      color: var(--color-text-muted);
+      max-width: 440px;
+      margin-top: calc(var(--space-2) * -1);
+      text-wrap: balance;
+    }
+    .ask-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--space-2);
+      max-width: 620px;
+      margin-top: var(--space-2);
+    }
+    .suggestion-chip {
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline);
+      color: var(--color-text-muted);
+      font-family: var(--font-ui);
+      font-size: var(--text-caption);
+      padding: 8px 15px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      box-shadow: var(--shadow-xs);
+      transition: background .14s var(--ease), color .14s var(--ease), border-color .14s var(--ease), transform .14s var(--ease);
+    }
+    .suggestion-chip:hover {
+      background: var(--color-primary-muted);
+      border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
+      color: var(--color-primary);
+      transform: translateY(-1px);
+    }
+
+    .ask-msg {
+      max-width: 620px;
+      padding: var(--space-4);
+      border-radius: var(--radius-lg);
+      font-size: var(--text-body);
+      line-height: 1.55;
+      animation: cardIn .25s var(--ease) both;
+    }
+    .ask-msg.user {
+      background: var(--color-primary);
+      color: var(--color-text-on-primary);
+      align-self: flex-end;
+      border-bottom-right-radius: var(--radius-xs);
+      box-shadow: var(--shadow-xs);
+    }
+    .ask-msg.assistant {
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline);
+      color: var(--color-text);
+      align-self: flex-start;
+      border-bottom-left-radius: var(--radius-xs);
+      box-shadow: var(--shadow-xs);
+    }
+    /* Markdown inside an answer keeps the same hierarchy as the app */
+    .ask-msg.assistant p + p { margin-top: var(--space-3); }
+    .ask-msg.assistant ul, .ask-msg.assistant ol { margin: var(--space-3) 0 var(--space-3) var(--space-6); }
+    .ask-msg.assistant li + li { margin-top: var(--space-1); }
+    .ask-msg.assistant strong { font-weight: 600; }
+    .ask-msg.assistant code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      background: var(--color-canvas);
+      border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-xs);
+      padding: 1px 5px;
+    }
+
+    /* "Thinking…" bubble — wired in Session 2 (6B) */
+    .ask-msg.thinking { color: var(--color-text-muted); display: flex; gap: 5px; align-items: center; }
+    .ask-msg.thinking::after {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--color-text-faint);
+      animation: pulse 1.1s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+    /* Citation chips beneath an answer — wired in Session 2 (6B) */
+    .citation-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+    .citation-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-pill);
+      color: var(--color-primary);
+      font-family: var(--font-ui);
+      font-size: var(--text-caption);
+      padding: 4px 12px;
+      cursor: pointer;
+      transition: background .12s var(--ease);
+    }
+    .citation-chip:hover { background: var(--color-primary-muted); }
+
+    #ask-input-row {
+      flex-shrink: 0;
+      padding: var(--space-4) var(--gutter) var(--space-6);
+      background: var(--color-canvas);
+      border-top: 1px solid var(--color-hairline);
+    }
+    .ask-input-inner { display: flex; gap: var(--space-2); }
+    #ask-input {
+      flex: 1;
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline-strong);
+      border-radius: var(--radius-md);
+      color: var(--color-text);
+      font-family: var(--font-ui);
+      font-size: var(--text-body);
+      padding: 0 var(--space-4);
+      height: 44px;
+      outline: none;
+      box-shadow: var(--shadow-xs);
+      transition: border-color .14s var(--ease), box-shadow .14s var(--ease);
+    }
+    #ask-input::placeholder { color: var(--color-text-faint); }
+    #ask-input:focus { border-color: var(--color-primary); box-shadow: var(--ring); }
+    #ask-btn {
+      background: var(--color-primary);
+      border: none;
+      color: var(--color-text-on-primary);
+      font-family: var(--font-ui);
+      font-size: var(--text-small);
+      font-weight: 600;
+      padding: 0 var(--space-6);
+      height: 44px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      box-shadow: var(--shadow-xs);
+      transition: background .14s var(--ease), transform .1s var(--ease);
+    }
+    #ask-btn:hover { background: var(--color-primary-hover); }
+    #ask-btn:active { transform: translateY(1px); }
+
+    /* ═══════════════════════════════════════════════════════════
+       REVIEW
+       ═══════════════════════════════════════════════════════════ */
+    #review-view { padding: var(--space-6) var(--gutter) var(--space-16); }
+    #review-view .wrap { display: flex; flex-direction: column; gap: var(--space-6); }
+    .panel {
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-lg);
+      padding: var(--space-6);
+      box-shadow: var(--shadow-xs);
+    }
+    .panel h3 {
+      font-size: var(--text-label);
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--color-text-faint);
+      margin-bottom: var(--space-4);
+    }
+
+    #stat-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--space-4);
+    }
+    .stat-card {
+      background: var(--color-surface);
+      border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-lg);
+      padding: var(--space-6);
+      box-shadow: var(--shadow-xs);
+      transition: box-shadow .18s var(--ease), transform .18s var(--ease);
+    }
+    .stat-card:hover { box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+    .stat-card-label {
+      font-size: var(--text-label);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--color-text-muted);
+      margin-bottom: var(--space-3);
+    }
+    .stat-card-value {
+      font-family: var(--font-mono);
+      font-size: var(--text-h1);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -1.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-text);
+    }
+    .stat-card:first-child .stat-card-value { color: var(--color-accent); }
+
+    #review-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: var(--space-4);
+      align-items: stretch;
+    }
+    #chart-wrapper { height: 190px; }
+
+    #top-tags-container { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .top-tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      background: var(--color-canvas);
+      border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-pill);
+      padding: 5px 6px 5px 12px;
+      font-size: var(--text-caption);
+      color: var(--color-text);
+    }
+    .top-tag-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-text-muted);
+      background: color-mix(in srgb, var(--color-text) 7%, transparent);
+      border-radius: var(--radius-pill);
+      padding: 1px 7px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       RESPONSIVE + MOTION
+       ═══════════════════════════════════════════════════════════ */
+    @media (max-width: 1080px) {
+      #review-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 940px) {
+      :root { --gutter: 20px; }
+      #app-shell { flex-direction: column; }
+      #sidebar {
+        width: 100%;
+        flex-direction: row;
+        align-items: center;
+        gap: var(--space-4);
+        padding: var(--space-2) var(--gutter);
+        border-right: none;
+        border-bottom: 1px solid var(--color-hairline);
+      }
+      #app-bar { padding: 0; }
+      .app-title { font-size: var(--text-body); }
+      #tabs { flex-direction: row; gap: var(--space-1); }
+      .tab.active::before { display: none; }
+      #sidebar-legend, #sync-status { display: none; }
+      #sidebar-footer { margin-top: 0; margin-left: auto; padding: 0; }
+      .view-sep, #view-sub { display: none; }
+      #search-input { width: 190px; }
+      #stat-cards { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app-shell">
+
+  <!-- ── Sidebar ─────────────────────────────────────────────── -->
+  <aside id="sidebar">
+
+    <div id="app-bar">
+      <span class="app-title"><span class="app-mark">🧠</span> Recall OS</span>
+    </div>
+
+    <nav id="tab-bar-row">
+      <div id="tabs">
+        <button class="tab active" data-tab="stream">
+          <span class="tab-icon">≡</span>
+          <span class="tab-label">Stream</span>
+          <span class="tab-count" id="count-stream">—</span>
+        </button>
+        <button class="tab" data-tab="ask">
+          <span class="tab-icon">✦</span>
+          <span class="tab-label">Ask</span>
+        </button>
+        <button class="tab" data-tab="review">
+          <span class="tab-icon">◷</span>
+          <span class="tab-label">Review</span>
+        </button>
+      </div>
+    </nav>
+
+    <div id="sidebar-legend">
+      <div class="sidebar-label">Capture types</div>
+      <div class="legend-row" data-type="thought">
+        <span class="legend-dot"></span><span class="legend-name">Thought</span><span class="legend-count" id="legend-thought">0</span>
+      </div>
+      <div class="legend-row" data-type="link">
+        <span class="legend-dot"></span><span class="legend-name">Link</span><span class="legend-count" id="legend-link">0</span>
+      </div>
+      <div class="legend-row" data-type="quote">
+        <span class="legend-dot"></span><span class="legend-name">Quote</span><span class="legend-count" id="legend-quote">0</span>
+      </div>
+      <div class="legend-row" data-type="image">
+        <span class="legend-dot"></span><span class="legend-name">Image</span><span class="legend-count" id="legend-image">0</span>
+      </div>
+    </div>
+
+    <div id="sidebar-footer">
+      <div id="sync-status">
+        <span class="status-dot"></span><span id="sync-text">Connecting…</span>
+      </div>
+      <button id="reindex-btn" title="Re-embed notes that have no embedding yet">Reindex embeddings</button>
+    </div>
+
+  </aside>
+
+  <!-- ── Main column ─────────────────────────────────────────── -->
+  <main id="main-col">
+
+    <!-- Capture -->
+    <div id="capture-zone">
+      <div class="wrap">
+        <div id="capture-bar">
+          <textarea id="capture-textarea" placeholder="Capture a thought, paste a link, or drop a quote…" rows="2"></textarea>
+
+          <div id="capture-preview"></div>
+
+          <div id="quote-author-row" style="display:none">
+            <span class="author-dash">—</span>
+            <input id="source-author-input" type="text" placeholder="who said this?">
+          </div>
+
+          <div id="capture-controls">
+            <div id="type-selector">
+              <button class="type-btn active" data-type="thought">💡 Thought</button>
+              <button class="type-btn" data-type="link">🔗 Link</button>
+              <button class="type-btn" data-type="quote">❝ Quote</button>
+              <button class="type-btn" data-type="image">🖼 Image</button>
+            </div>
+            <div id="capture-actions">
+              <span class="kbd-hint"><kbd>⌘</kbd><kbd>↵</kbd></span>
+              <button id="capture-btn">Capture</button>
+            </div>
+          </div>
+
+          <div id="image-notice" style="display:none">Drop or paste an image into the bar to capture it</div>
+          <div id="capture-error" role="alert" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- View header -->
+    <div id="view-header">
+      <div class="wrap view-header-inner">
+        <div class="view-heading">
+          <h1 id="view-title">Stream</h1>
+          <span class="view-sep">·</span>
+          <p id="view-sub">everything you've captured, newest first</p>
+        </div>
+        <div id="search-wrapper">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+          </svg>
+          <input id="search-input" type="text" placeholder="Search by meaning, press Enter…">
+          <button id="search-clear" type="button" style="display:none" title="Clear search">× clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panels -->
+    <div id="tab-content">
+
+      <!-- Stream -->
+      <div id="stream-view" class="tab-panel active">
+        <div class="wrap">
+          <div id="active-filter-bar" style="display:none">
+            <span id="filter-chip">
+              <span id="filter-chip-label"></span>
+              <button id="filter-clear" title="Clear filter">×</button>
+            </span>
+          </div>
+          <div id="stream-container">
+            <div class="note-card skeleton-card">
+              <div class="sk sk-chip"></div><div class="sk sk-title"></div>
+              <div class="sk sk-line"></div><div class="sk sk-line short"></div>
+            </div>
+            <div class="note-card skeleton-card">
+              <div class="sk sk-chip"></div><div class="sk sk-title"></div>
+              <div class="sk sk-line"></div><div class="sk sk-line short"></div>
+            </div>
+            <div class="note-card skeleton-card">
+              <div class="sk sk-chip"></div><div class="sk sk-title"></div>
+              <div class="sk sk-line"></div><div class="sk sk-line short"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ask -->
+      <div id="ask-view" class="tab-panel">
+        <div id="ask-layout">
+          <div id="ask-messages">
+            <div id="ask-suggestions">
+              <div class="ask-hero-mark">🧠</div>
+              <h2 class="ask-hero-title">What do you want to remember?</h2>
+              <p class="ask-hero-sub">Ask in plain English. Your brain answers from your own notes — matched by meaning, not keywords.</p>
+              <div class="ask-chip-row">
+                <button class="suggestion-chip">What have I saved about pricing?</button>
+                <button class="suggestion-chip">Summarize my thinking on product simplicity</button>
+                <button class="suggestion-chip">What did I save about writing?</button>
+                <button class="suggestion-chip">Find notes related to memory and learning</button>
+              </div>
+            </div>
+          </div>
+          <div id="ask-input-row">
+            <div class="wrap ask-input-inner">
+              <input id="ask-input" type="text" placeholder="Ask your brain anything…">
+              <button id="ask-btn">Ask</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Review -->
+      <div id="review-view" class="tab-panel">
+        <div class="wrap">
+          <div id="stat-cards"></div>
+          <div id="review-grid">
+            <div id="chart-section" class="panel">
+              <h3>Notes by type</h3>
+              <div id="chart-wrapper"><canvas id="type-chart"></canvas></div>
+            </div>
+            <div id="top-tags-section" class="panel">
+              <h3>Top tags</h3>
+              <div id="top-tags-container"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+  <script>
+    window.DESIGN_TOKENS = {
+      primary:   '#2F4A7A',
+      accent:    '#C98A4B',
+      surface:   '#F7F6F3',
+      text:      '#1F2430',
+      textMuted: '#7A7F8C',
+      font:      'Inter'
+    }
+
+    // ── State ──────────────────────────────────────
+    let allNotes        = []
+    let activeType      = 'thought'
+    let userOverrodeType = false
+    let pendingImage    = null   // { file, ext, url } while an image is waiting to be captured
+    let activeTagFilter = null
+    let searchQuery     = ''   // the submitted semantic search, '' = full Stream
+    let searchIds       = null // note ids ranked by similarity while a search is active
+    let searchError     = ''
+    let activeTab       = 'stream'
+    let reviewChart     = null
+
+    // ── Utilities ──────────────────────────────────
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+    }
+
+    function truncate(s, n) {
+      s = String(s ?? '')
+      return s.length > n ? s.slice(0, n) + '…' : s
+    }
+
+    function isUrl(text) {
+      return /^(https?:\/\/|www\.)\S+/.test(text.trim())
+    }
+
+    function safeHref(u) {
+      try {
+        const parsed = new URL(u, window.location.href)
+        return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? parsed.href : '#'
+      } catch { return '#' }
+    }
+
+    function relativeDate(iso) {
+      const diff = Date.now() - new Date(iso).getTime()
+      const s = Math.floor(diff / 1000)
+      if (s < 60)  return 'just now'
+      const m = Math.floor(s / 60)
+      if (m < 60)  return m + 'm ago'
+      const h = Math.floor(m / 60)
+      if (h < 24)  return h + 'h ago'
+      const d = Math.floor(h / 24)
+      if (d < 7)   return d + 'd ago'
+      const w = Math.floor(d / 7)
+      if (w < 5)   return w + 'w ago'
+      return new Date(iso).toLocaleDateString()
+    }
+
+    // Read a live CSS variable so charts stay on-theme when DESIGN.md changes
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+    }
+
+    const TYPE_LABEL = { thought:'💡 Thought', link:'🔗 Link', quote:'❝ Quote', image:'🖼 Image' }
+    const TYPE_NAME  = { thought:'Thought',    link:'Link',    quote:'Quote',   image:'Image' }
+
+    // ── Note card renderer ─────────────────────────
+    function renderNoteCard(note) {
+      const tags   = Array.isArray(note.tags) ? note.tags : []
+      const type   = note.type || 'thought'
+      const chip   = `<span class="type-chip ${type}"><span class="chip-dot"></span>${TYPE_NAME[type] || type}</span>`
+
+      // Title header — shown for thoughts with an AI-generated title only
+      const showTitle = note.title && note.title !== note.content
+                        && type !== 'link' && type !== 'quote'
+      const titleHtml = showTitle
+        ? `<div class="note-title">${escapeHtml(note.title)}</div>`
+        : ''
+
+      // Type-specific body
+      let body = ''
+      if (type === 'thought') {
+        body = `<div class="note-body">${escapeHtml(note.content || '')}</div>`
+
+      } else if (type === 'quote') {
+        body = `<div class="note-quote-block">
+          <div class="note-quote-text">${escapeHtml(note.content || '')}</div>
+          ${note.source_author
+            ? `<div class="note-quote-author">— ${escapeHtml(note.source_author)}</div>`
+            : ''}
+        </div>`
+
+      } else if (type === 'link') {
+        const href  = escapeHtml(safeHref(note.source_url || note.content || ''))
+        const label = escapeHtml(truncate(note.title || note.source_url || note.content, 80))
+        const rawSummary = note.summary || (note.content !== note.source_url ? note.content : '')
+        body = `<div>
+          <a class="link-title-anchor" href="${href}" target="_blank" rel="noopener">${label} ↗</a>
+          ${rawSummary
+            ? `<div class="link-summary">${escapeHtml(rawSummary)}</div>`
+            : ''}
+        </div>`
+
+      } else if (type === 'image') {
+        body = `<div>
+          ${note.image_url
+            ? `<img class="note-image" src="${escapeHtml(note.image_url)}" alt="capture">`
+            : ''}
+          ${note.content ? `<div class="note-body">${escapeHtml(note.content)}</div>` : ''}
+        </div>`
+      }
+
+      const tagPills = tags.map(t =>
+        `<button class="tag-pill${t === activeTagFilter ? ' active-tag' : ''}"
+                 data-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`
+      ).join('')
+
+      const footer = tags.length
+        ? `<div class="note-footer"><div class="tag-pills">${tagPills}</div></div>`
+        : ''
+
+      return `<article class="note-card" data-id="${note.id}" data-type="${type}">
+        <div class="note-card-top">
+          ${chip}
+          <span class="note-date">${relativeDate(note.created_at)}</span>
+        </div>
+        ${titleHtml}
+        ${body}
+        ${footer}
+      </article>`
+    }
+
+    // ── Stream rendering ───────────────────────────
+    function getFiltered() {
+      let notes = allNotes
+      if (activeTagFilter) {
+        notes = notes.filter(n => Array.isArray(n.tags) && n.tags.includes(activeTagFilter))
+      }
+      if (searchIds) {
+        // semantic search: keep the server's similarity order
+        const byId = new Map(allNotes.map(n => [n.id, n]))
+        const ranked = searchIds.map(id => byId.get(id)).filter(Boolean)
+        notes = ranked.filter(n => notes.includes(n))
+      }
+      return notes
+    }
+
+    function renderStream() {
+      const container = document.getElementById('stream-container')
+      const filtered  = getFiltered()
+
+      container.innerHTML = filtered.length
+        ? filtered.map(renderNoteCard).join('')
+        : searchError
+          ? `<div class="empty-state" style="color:var(--color-status-red)">${escapeHtml(searchError)}</div>`
+          : searchIds
+            ? '<div class="empty-state">No notes matched that search.</div>'
+            : '<div class="empty-state">Nothing captured yet — use the bar above.</div>'
+
+      // Tag pill clicks
+      container.querySelectorAll('.tag-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          activeTagFilter = activeTagFilter === pill.dataset.tag ? null : pill.dataset.tag
+          renderStream()
+        })
+      })
+
+      // Filter bar
+      const bar = document.getElementById('active-filter-bar')
+      if (activeTagFilter) {
+        bar.style.display = 'block'
+        document.getElementById('filter-chip-label').textContent = activeTagFilter
+      } else {
+        bar.style.display = 'none'
+      }
+    }
+
+    // ── Sidebar counts ─────────────────────────────
+    function renderSidebar() {
+      document.getElementById('count-stream').textContent = allNotes.length
+      const counts = { thought:0, link:0, quote:0, image:0 }
+      allNotes.forEach(n => { if (counts[n.type] !== undefined) counts[n.type]++ })
+      Object.entries(counts).forEach(([type, n]) => {
+        document.getElementById('legend-' + type).textContent = n
+      })
+    }
+
+    function setSyncStatus(state, text) {
+      const el = document.getElementById('sync-status')
+      el.className = state
+      document.getElementById('sync-text').textContent = text
+    }
+
+    // ── View chrome per tab ────────────────────────
+    const VIEW_META = {
+      stream: { title: 'Stream', sub: "everything you've captured, newest first", capture: true,  search: true  },
+      ask:    { title: 'Ask',    sub: 'answers drawn from your own notes, with citations', capture: false, search: false },
+      review: { title: 'Review', sub: 'what your second brain is made of', capture: false, search: false },
+    }
+
+    function applyViewChrome(name) {
+      const meta = VIEW_META[name] || VIEW_META.stream
+      document.getElementById('view-title').textContent = meta.title
+      document.getElementById('view-sub').textContent   = meta.sub
+      document.getElementById('capture-zone').style.display   = meta.capture ? 'block' : 'none'
+      document.getElementById('search-wrapper').style.display = meta.search  ? 'block' : 'none'
+    }
+
+    // ── Review rendering ───────────────────────────
+    function renderReview(notes) {
+      const weekAgo   = Date.now() - 7 * 24 * 60 * 60 * 1000
+      const thisWeek  = notes.filter(n => new Date(n.created_at).getTime() >= weekAgo).length
+      const allTags   = notes.flatMap(n => Array.isArray(n.tags) ? n.tags : [])
+      const uniqueTags = new Set(allTags).size
+
+      document.getElementById('stat-cards').innerHTML = [
+        ['Total Notes', notes.length],
+        ['This Week',   thisWeek],
+        ['Tags',        uniqueTags],
+      ].map(([label, val]) => `
+        <div class="stat-card">
+          <div class="stat-card-label">${label}</div>
+          <div class="stat-card-value">${val}</div>
+        </div>`).join('')
+
+      // Bar chart — colours read from the live theme, so it restyles with DESIGN.md
+      const counts = { thought:0, link:0, quote:0, image:0 }
+      notes.forEach(n => { if (counts[n.type] !== undefined) counts[n.type]++ })
+
+      if (reviewChart) { reviewChart.destroy(); reviewChart = null }
+      const ctx  = document.getElementById('type-chart').getContext('2d')
+      const font = (cssVar('--font-ui') || 'Inter').split(',')[0].replace(/['"]/g, '').trim()
+
+      reviewChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['💡 Thought', '🔗 Link', '❝ Quote', '🖼 Image'],
+          datasets: [{
+            data: [counts.thought, counts.link, counts.quote, counts.image],
+            backgroundColor: [
+              cssVar('--type-thought-dot'), cssVar('--type-link-dot'),
+              cssVar('--type-quote-dot'),   cssVar('--type-image-dot')
+            ],
+            borderWidth: 0,
+            borderRadius: 6,
+            barThickness: 22,
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 6 } },
+          plugins: { legend: { display: false }, tooltip: { displayColors: false } },
+          scales: {
+            x: {
+              border: { display: false },
+              grid:  { color: cssVar('--color-hairline'), drawTicks: false },
+              ticks: { color: cssVar('--color-text-faint'), font: { family: font, size: 12 }, padding: 8, precision: 0 }
+            },
+            y: {
+              border: { display: false },
+              grid:  { display: false },
+              ticks: { color: cssVar('--color-text'), font: { family: font, size: 13, weight: '500' }, padding: 8 }
+            }
+          }
+        }
+      })
+
+      // Top 8 tags
+      const freq = {}
+      allTags.forEach(t => { freq[t] = (freq[t] || 0) + 1 })
+      const top8 = Object.entries(freq).sort((a,b) => b[1]-a[1]).slice(0,8)
+      document.getElementById('top-tags-container').innerHTML = top8.length
+        ? top8.map(([tag, n]) =>
+            `<span class="top-tag-pill">${escapeHtml(tag)}<span class="top-tag-count">${n}</span></span>`
+          ).join('')
+        : '<span style="color:var(--color-text-faint);font-size:14px">No tags yet</span>'
+    }
+
+    // ── Passcode + API helper ──────────────────────
+    // The notes table is locked, so every read and write goes through your own
+    // server (/api/*). Each call carries your APP_PASSCODE in an x-app-passcode
+    // header. The page asks for it once and remembers it in this browser. A wrong
+    // passcode → the server answers 401 → the page asks again.
+    const PASSCODE_KEY = 'recall-passcode'
+
+    function getPasscode() {
+      try { return localStorage.getItem(PASSCODE_KEY) || '' } catch { return '' }
+    }
+    function setPasscode(value) {
+      try {
+        if (value) localStorage.setItem(PASSCODE_KEY, value)
+        else localStorage.removeItem(PASSCODE_KEY)
+      } catch { /* private window — we just ask again next time */ }
+    }
+
+    // api('/api/notes') → GET.  api('/api/capture', { ... }) → POST with a JSON body.
+    async function api(path, body) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        let passcode = getPasscode()
+        if (!passcode) {
+          passcode = (window.prompt(attempt ? 'Wrong passcode. Try again:' : 'Enter your Recall OS passcode:') || '').trim()
+          if (!passcode) throw new Error('Passcode needed')
+          setPasscode(passcode)
+        }
+        const res = await fetch(path, {
+          method: body === undefined ? 'GET' : 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-app-passcode': passcode },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        })
+        if (res.status === 401) { setPasscode(''); continue }
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
+        return data
+      }
+      throw new Error('Wrong passcode')
+    }
+
+    // ── Boot ───────────────────────────────────────
+    async function boot() {
+      // Supabase client — only for uploading images through a signed URL (Session 2).
+      // It can't read or write the notes table: RLS blocks the anon key.
+      let supabase
+      try {
+        const cfg = await fetch('/api/config').then(r => r.json())
+        supabase = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey)
+      } catch {
+        document.getElementById('stream-container').innerHTML =
+          '<div class="empty-state" style="color:var(--color-status-red)">' +
+          'Could not connect — is the dev server running?</div>'
+        setSyncStatus('error', 'Not connected')
+        return
+      }
+
+      // Load notes (through the server — it holds the key and checks your passcode)
+      try {
+        allNotes = await api('/api/notes')
+      } catch (err) {
+        document.getElementById('stream-container').innerHTML =
+          '<div class="empty-state" style="color:var(--color-status-red)">' +
+          'Could not load notes — ' + escapeHtml(err.message) + '. Reload to try again.</div>'
+        setSyncStatus('error', 'Not connected')
+        return
+      }
+      renderStream()
+      renderSidebar()
+      setSyncStatus('ok', allNotes.length + ' notes synced')
+
+      // ── Type selector ──────────────────────────
+      const typeBtns = document.querySelectorAll('.type-btn')
+
+      function setType(type, fromUser = false) {
+        // Image needs a file: with none chosen yet, show the hint and stay on the current type
+        if (type === 'image' && !pendingImage) {
+          document.getElementById('image-notice').style.display = 'block'
+          return
+        }
+        document.getElementById('image-notice').style.display = 'none'
+        if (type !== 'image') clearImage()
+        activeType = type
+        if (fromUser) userOverrodeType = true
+        typeBtns.forEach(b => b.classList.toggle('active', b.dataset.type === type))
+        document.getElementById('quote-author-row').style.display =
+          type === 'quote' ? 'flex' : 'none'
+      }
+
+      typeBtns.forEach(btn =>
+        btn.addEventListener('click', () => setType(btn.dataset.type, true))
+      )
+
+      // ── Image drop / paste ─────────────────────
+      const IMAGE_EXTS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
+      const previewEl = document.getElementById('capture-preview')
+      const barEl = document.getElementById('capture-bar')
+
+      function clearImage() {
+        if (pendingImage) URL.revokeObjectURL(pendingImage.url)
+        pendingImage = null
+        previewEl.innerHTML = ''
+        previewEl.style.display = 'none'
+      }
+
+      function pickImage(file) {
+        const ext = file && IMAGE_EXTS[file.type]
+        if (!ext) return false
+        clearImage()
+        pendingImage = { file, ext, url: URL.createObjectURL(file) }
+        previewEl.innerHTML = `<img src="${pendingImage.url}" alt="Image to capture">`
+        previewEl.style.display = 'block'
+        document.getElementById('capture-error').style.display = 'none'
+        setType('image', true)
+        return true
+      }
+
+      barEl.addEventListener('dragover', e => { e.preventDefault(); barEl.classList.add('dragover') })
+      barEl.addEventListener('dragleave', () => barEl.classList.remove('dragover'))
+      barEl.addEventListener('drop', e => {
+        e.preventDefault()
+        barEl.classList.remove('dragover')
+        const file = [...(e.dataTransfer?.files || [])].find(f => IMAGE_EXTS[f.type])
+        if (file) pickImage(file)
+      })
+      document.addEventListener('paste', e => {
+        const file = [...(e.clipboardData?.files || [])].find(f => IMAGE_EXTS[f.type])
+        if (file) { e.preventDefault(); pickImage(file) }
+      })
+
+      // Auto-detect URL
+      const textarea = document.getElementById('capture-textarea')
+      textarea.addEventListener('input', () => {
+        if (userOverrodeType) return
+        const auto = isUrl(textarea.value) ? 'link' : 'thought'
+        if (auto !== activeType) { setType(auto); userOverrodeType = false }
+      })
+
+      // ── Capture ────────────────────────────────
+      const captureBtn = document.getElementById('capture-btn')
+
+      async function doCapture() {
+        const content = textarea.value.trim()
+        if (activeType === 'image' ? !pendingImage : !content) return
+
+        const payload = { type: activeType }
+        if (activeType === 'image') {
+          // filled in after the upload
+        } else if (activeType === 'link') {
+          payload.source_url = content
+        } else {
+          payload.content = content
+          if (activeType === 'quote') {
+            const author = document.getElementById('source-author-input').value.trim()
+            if (author) payload.source_author = author
+          }
+        }
+
+        const errorEl = document.getElementById('capture-error')
+        errorEl.style.display = 'none'
+        captureBtn.textContent = 'Saving…'
+        captureBtn.disabled = true
+
+        // Optimistic "thinking" card, replaced by the real one when /api/capture answers
+        const container = document.getElementById('stream-container')
+        container.querySelector('.empty-state')?.remove()
+        container.insertAdjacentHTML('afterbegin',
+          `<article class="note-card pending" data-type="${activeType}">
+            <div class="note-card-top"><span class="type-chip ${activeType}"><span class="chip-dot"></span>${TYPE_NAME[activeType]}</span></div>
+            <div class="note-body">Thinking… adding a title and tags</div>
+          </article>`)
+
+        let saved, failed = false
+        try {
+          if (activeType === 'image') {
+            const { path, token, publicUrl } = await api('/api/upload', { ext: pendingImage.ext })
+            const { error: upErr } = await supabase.storage.from('captures').uploadToSignedUrl(path, token, pendingImage.file)
+            if (upErr) throw upErr
+            payload.image_url = publicUrl
+          }
+          saved = await api('/api/capture', payload)
+        } catch {
+          failed = true
+        }
+
+        captureBtn.textContent = 'Capture'
+        captureBtn.disabled = false
+
+        if (!failed && saved) {
+          allNotes.unshift(saved)
+          textarea.value = ''
+          document.getElementById('source-author-input').value = ''
+          clearImage()
+          userOverrodeType = false
+          setType('thought')
+          setSyncStatus('ok', allNotes.length + ' notes synced')
+        } else {
+          errorEl.textContent = activeType === 'image'
+            ? "Couldn't read that image — check your keys. (Works after deploy.)"
+            : "Couldn't capture that — check your keys. (Works after deploy.)"
+          errorEl.style.display = 'block'
+        }
+        renderStream() // swaps the thinking card for the real card (or removes it on error)
+        renderSidebar()
+      }
+
+      captureBtn.addEventListener('click', doCapture)
+      textarea.addEventListener('keydown', e => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') doCapture()
+      })
+
+      // ── Reindex ────────────────────────────────
+      const reindexBtn = document.getElementById('reindex-btn')
+      const reindexLabel = reindexBtn.textContent
+      reindexBtn.addEventListener('click', async () => {
+        reindexBtn.disabled = true
+        reindexBtn.textContent = 'Reindexing…'
+        let label = reindexLabel
+        try {
+          const r = await api('/api/capture', { reindex: true })
+          label = `Reindexed ${r.reindexed ?? 0}`
+          try { allNotes = await api('/api/notes'); renderStream(); renderSidebar() } catch { /* keep the current list */ }
+        } catch {
+          label = 'Reindex failed'
+        }
+        reindexBtn.textContent = label
+        setTimeout(() => {
+          reindexBtn.textContent = reindexLabel
+          reindexBtn.disabled = false
+        }, 2500)
+      })
+
+      // ── Tab switching ──────────────────────────
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const name = tab.dataset.tab
+          activeTab = name
+          document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
+          tab.classList.add('active')
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'))
+          document.getElementById(name + '-view').classList.add('active')
+          applyViewChrome(name)
+          if (name === 'review') renderReview(allNotes)
+        })
+      })
+
+      // ── Filter clear ───────────────────────────
+      document.getElementById('filter-clear').addEventListener('click', () => {
+        activeTagFilter = null
+        renderStream()
+      })
+
+      // ── Search (semantic) ──────────────────────
+      const searchInput = document.getElementById('search-input')
+      const searchClear = document.getElementById('search-clear')
+
+      function clearSearch() {
+        searchQuery = ''; searchIds = null; searchError = ''
+        searchInput.value = ''
+        searchClear.style.display = 'none'
+        document.getElementById('view-sub').textContent = VIEW_META.stream.sub
+        renderStream()
+      }
+
+      async function runSearch() {
+        const q = searchInput.value.trim()
+        if (!q) return clearSearch()
+        searchClear.style.display = 'block'
+        document.getElementById('view-sub').textContent = `notes closest in meaning to “${q}”`
+        searchQuery = q; searchError = ''
+        try {
+          const d = await api('/api/ask', { query: q, retrieveOnly: true })
+          if (searchQuery !== q) return // a newer search replaced this one
+          searchIds = (d.sources || []).map(s => s.id)
+        } catch {
+          if (searchQuery !== q) return
+          searchIds = []
+          searchError = "Couldn't search your notes. Semantic search works after deploying to Vercel."
+        }
+        renderStream()
+      }
+
+      searchInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') runSearch()
+        if (e.key === 'Escape') clearSearch()
+      })
+      searchInput.addEventListener('input', () => {
+        if (!searchInput.value && searchIds) clearSearch()
+      })
+      searchClear.addEventListener('click', clearSearch)
+
+      // ── Ask ────────────────────────────────────
+      const askMessages  = document.getElementById('ask-messages')
+      const askInput     = document.getElementById('ask-input')
+      const askSuggestions = document.getElementById('ask-suggestions')
+
+      // Model output is untrusted (it can echo web content): keep a small safe subset of HTML.
+      const SAFE_TAGS = new Set(['P','BR','UL','OL','LI','STRONG','EM','B','I','CODE','PRE','BLOCKQUOTE','A','H1','H2','H3','H4','H5','H6','HR'])
+      function markdownToSafeHtml(md) {
+        const doc = new DOMParser().parseFromString(marked.parse(md || ''), 'text/html')
+        const walk = node => {
+          for (const el of [...node.children]) {
+            walk(el)
+            if (!SAFE_TAGS.has(el.tagName)) { el.replaceWith(document.createTextNode(el.textContent)); continue }
+            for (const attr of [...el.attributes]) {
+              if (!(el.tagName === 'A' && attr.name === 'href')) el.removeAttribute(attr.name)
+            }
+            if (el.tagName === 'A') {
+              if (/^https?:\/\//i.test(el.getAttribute('href') || '')) { el.target = '_blank'; el.rel = 'noopener' }
+              else el.removeAttribute('href')
+            }
+          }
+        }
+        walk(doc.body)
+        return doc.body.innerHTML
+      }
+
+      // Chip click → open that note in the Stream and highlight it
+      function openNote(id) {
+        document.querySelector('.tab[data-tab="stream"]').click()
+        activeTagFilter = null
+        clearSearch()
+        const card = [...document.querySelectorAll('#stream-container .note-card')].find(c => c.dataset.id === String(id))
+        if (!card) return
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        card.classList.add('flash')
+        setTimeout(() => card.classList.remove('flash'), 2000)
+      }
+
+      async function submitAsk(query) {
+        query = query.trim()
+        if (!query) return
+        askSuggestions.style.display = 'none'
+        askMessages.insertAdjacentHTML('beforeend', `<div class="ask-msg user">${escapeHtml(query)}</div>`)
+        askMessages.insertAdjacentHTML('beforeend', '<div class="ask-msg assistant thinking">Thinking…</div>')
+        const bubble = askMessages.lastElementChild
+        askMessages.scrollTop = askMessages.scrollHeight
+        askInput.value = ''
+
+        try {
+          const d = await api('/api/ask', { query })
+          bubble.classList.remove('thinking')
+          bubble.innerHTML = markdownToSafeHtml(d.answer || '')
+          const sources = Array.isArray(d.sources) ? d.sources : []
+          if (sources.length) {
+            const row = document.createElement('div')
+            row.className = 'citation-row'
+            sources.forEach((src, i) => {
+              const chip = document.createElement('button')
+              chip.className = 'citation-chip'
+              chip.textContent = `[${i + 1}] ${src.title || 'Untitled'}`
+              chip.addEventListener('click', () => openNote(src.id))
+              row.appendChild(chip)
+            })
+            bubble.appendChild(row)
+          }
+        } catch {
+          bubble.classList.remove('thinking')
+          bubble.textContent = "Couldn't reach your brain. This works after deploying to Vercel."
+        }
+        askMessages.scrollTop = askMessages.scrollHeight
+      }
+
+      document.getElementById('ask-btn').addEventListener('click', () => submitAsk(askInput.value))
+      askInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitAsk(askInput.value) })
+
+      document.querySelectorAll('.suggestion-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          askInput.value = chip.textContent
+          submitAsk(chip.textContent)
+        })
+      })
+    }
+
+    boot()
+  </script>
+</body>
+</html>

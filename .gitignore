@@ -1,0 +1,20 @@
+.env
+.env.local
+node_modules/
+package-lock.json
+.vercel/
+.DS_Store
+
+# Personal / local (per-student artifacts, test data, local settings)
+CLAUDE.md
+writing-samples/
+meeting-notes/
+briefing/
+.claude/
+_drafts/
+engagement-os/
+.gstack/
+recall-os/
+my-site/
+evaluation/
+morning-brief.zip
